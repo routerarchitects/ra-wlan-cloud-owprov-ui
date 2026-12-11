@@ -178,7 +178,6 @@ const CreateConfigurationForm = ({
               options={deviceTypeOptions}
               isRequired
               setFieldValue={setFieldValue}
-              canSelectAll
               isPortal
               isDisabled={!selectedGroup}
             />
