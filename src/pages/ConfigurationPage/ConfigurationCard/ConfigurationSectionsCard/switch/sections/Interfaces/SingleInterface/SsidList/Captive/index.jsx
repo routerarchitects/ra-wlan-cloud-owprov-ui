@@ -60,7 +60,7 @@ const Captive = ({ editing, namePrefix }: Props) => {
     (acctPort !== undefined && acctPort !== null && acctPort !== '') ||
     (acctInterval !== undefined && acctInterval !== null && acctInterval !== '');
 
-  const prevAcctServerRef = React.useRef(hasAcctServer);
+  const prevAcctServerRef = React.useRef(false);
   const autoPopulatedAcctPortRef = React.useRef(false);
 
   React.useEffect(() => {
@@ -89,14 +89,22 @@ const Captive = ({ editing, namePrefix }: Props) => {
     prevAcctServerRef.current = hasAcctServer;
   }, [hasAcctServer, acctPort, value, onChange]);
 
+  const handleAcctPortBlur = React.useCallback(() => {
+    if (value && hasAcctServer && (acctPort === undefined || acctPort === null || acctPort === '')) {
+      autoPopulatedAcctPortRef.current = true;
+      onChange({ ...value, 'acct-port': 1813 });
+    }
+  }, [value, hasAcctServer, acctPort, onChange]);
+
   return (
     <CaptiveForm
       isDisabled={!editing}
       namePrefix={namePrefix}
       authMode={mode}
       onAuthModeChange={handleAuthModeChange}
-      isAcctServerRequired={!hasAcctServer && hasAnyAcctParam}
+      isAcctServerRequired={hasAcctServer || hasAnyAcctParam}
       isAcctSecretRequired={hasAcctServer}
+      onAcctPortBlur={handleAcctPortBlur}
     />
   );
 };
