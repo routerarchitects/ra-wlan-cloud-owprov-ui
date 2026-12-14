@@ -25,15 +25,26 @@ const propTypes = {
   namePrefix: PropTypes.string.isRequired,
   onAuthModeChange: PropTypes.func,
   authMode: PropTypes.string,
+  isAcctServerRequired: PropTypes.bool,
+  isAcctSecretRequired: PropTypes.bool,
 };
 
 const defaultProps = {
   isDisabled: false,
   onAuthModeChange: undefined,
   authMode: undefined,
+  isAcctServerRequired: false,
+  isAcctSecretRequired: false,
 };
 
-const CaptiveForm = ({ isDisabled, namePrefix, onAuthModeChange, authMode }) => {
+const CaptiveForm = ({
+  isDisabled,
+  namePrefix,
+  onAuthModeChange,
+  authMode,
+  isAcctServerRequired,
+  isAcctSecretRequired,
+}) => {
   const fieldProps = (suffix, label, definitionPrefix = 'service.captive') => ({
     name: `${namePrefix}.${suffix}`,
     label,
@@ -212,7 +223,8 @@ const CaptiveForm = ({ isDisabled, namePrefix, onAuthModeChange, authMode }) => 
                 <SimpleGrid minChildWidth="260px" spacing={4} w="100%">
                   <StringField
                     {...fieldProps('acct-server', 'Accounting Server', 'service.captive.radius')}
-                    placeholder="e.g. accounting.example.com"
+                    placeholder="e.g. radius.example.com"
+                    isRequired={isAcctServerRequired}
                     emptyIsUndefined
                   />
                   <NumberField
@@ -224,12 +236,13 @@ const CaptiveForm = ({ isDisabled, namePrefix, onAuthModeChange, authMode }) => 
                   <StringField
                     {...fieldProps('acct-secret', 'Accounting Shared Secret', 'service.captive.radius')}
                     placeholder="Enter shared secret"
+                    isRequired={isAcctSecretRequired}
                     emptyIsUndefined
                     hideButton
                   />
                   <NumberField
                     {...fieldProps('acct-interval', 'Interim Accounting Interval (s)', 'service.captive.radius')}
-                    placeholder="Default: 600"
+                    placeholder="e.g. 600"
                     emptyIsUndefined
                     acceptEmptyValue
                   />

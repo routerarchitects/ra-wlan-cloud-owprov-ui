@@ -17,6 +17,7 @@ interface Props extends FieldProps {
   acceptEmptyValue?: boolean;
   w?: string | number;
   conversionFactor?: number;
+  placeholder?: string;
 }
 
 const NumberField = ({
@@ -30,6 +31,7 @@ const NumberField = ({
   acceptEmptyValue = false,
   definitionKey,
   conversionFactor,
+  placeholder,
 }: Props) => {
   const { value, error, isError, onChange, onBlur } = useFastField<number | string | undefined>({
     name,
@@ -62,6 +64,7 @@ const NumberField = ({
       isDisabled={isDisabled}
       w={w}
       definitionKey={definitionKey}
+      placeholder={placeholder}
     />
   );
 };
