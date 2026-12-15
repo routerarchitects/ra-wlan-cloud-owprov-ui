@@ -3,6 +3,7 @@ import { Box, Divider, Heading, Select, SimpleGrid, Text, VStack } from '@chakra
 import { useTranslation } from 'react-i18next';
 import { object, string } from 'yup';
 import CreatableSelectField from 'components/FormFields/CreatableSelectField';
+import { getDefaultCaptiveAcctPort } from 'constants/captiveUtils';
 import FileInputFieldModal from 'components/FormFields/FileInputFieldModal';
 import NumberField from 'components/FormFields/NumberField';
 import ObjectArrayFieldModal from 'components/FormFields/ObjectArrayFieldModal';
@@ -220,7 +221,7 @@ const CaptiveForm = ({
                   />
                   <NumberField
                     {...fieldProps('acct-port', 'Accounting Port', 'service.captive.radius')}
-                    placeholder="Default: 1813"
+                    placeholder={`Default: ${getDefaultCaptiveAcctPort(authMode, 'ap')}`}
                     emptyIsUndefined
                     acceptEmptyValue
                   />

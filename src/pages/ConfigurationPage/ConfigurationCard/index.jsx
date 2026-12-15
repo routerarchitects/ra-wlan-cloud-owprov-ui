@@ -21,7 +21,10 @@ import ConfirmCloseAlert from 'components/Modals/Actions/ConfirmCloseAlert';
 import { ConfigurationProvider } from 'contexts/ConfigurationProvider';
 import { useGetConfiguration, useUpdateConfiguration } from 'hooks/Network/Configurations';
 import { useGetDeviceTypeInfo } from 'hooks/Network/DeviceTypes';
-import { normalizeConfigurationSectionsCaptive } from 'constants/captiveUtils';
+import {
+  normalizeConfigurationSectionsCaptive,
+  resolveCaptiveDeviceType,
+} from 'constants/captiveUtils';
 import { resolveDeviceGroup } from 'utils/deviceGroup';
 
 const propTypes = {
@@ -153,6 +156,7 @@ const ConfigurationCard = ({ id }) => {
               return config;
             })
             .filter(Boolean),
+          resolveCaptiveDeviceType(effectiveDeviceGroup),
         ),
       },
       {
