@@ -153,7 +153,6 @@ const ConfigurationCard = ({ id }) => {
               return config;
             })
             .filter(Boolean),
-          configuration?.configuration,
         ),
       },
       {

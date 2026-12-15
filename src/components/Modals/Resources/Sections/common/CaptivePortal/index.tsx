@@ -88,13 +88,8 @@ const InterfaceCaptiveResource = ({
           }
         };
 
-        const initialCaptive =
-          resource !== undefined && resource.variables[0]
-            ? JSON.parse(resource.variables[0].value)
-            : undefined;
         const normalizedEditing = normalizeCaptiveForSave(
           formData.editing as Record<string, unknown> | undefined,
-          initialCaptive,
         );
 
         return resource
