@@ -92,7 +92,6 @@ const EditConfigurationForm = ({ editing, configuration, formRef }) => {
                         : []
                     }
                     isRequired
-                    canSelectAll
                     isDisabled={!editing}
                   />
                   <DeviceRulesField isDisabled={!editing} />

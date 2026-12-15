@@ -8,6 +8,7 @@ import { object, string } from 'yup';
 import NotesTable from 'components/CustomFields/NotesTable';
 import StringField from 'components/FormFields/StringField';
 import { useCreateResource, useUpdateResource } from 'hooks/Network/Resources';
+import { normalizeCaptiveForSave } from 'constants/captiveUtils';
 import { Note } from 'models/Note';
 import { Resource } from 'models/Resource';
 import { INTERFACE_CAPTIVE_SCHEMA } from 'pages/ConfigurationPage/ConfigurationCard/ConfigurationSectionsCard/ap/sections/InterfaceSection/interfacesConstants';
@@ -87,6 +88,10 @@ const InterfaceCaptiveResource = ({
           }
         };
 
+        const normalizedEditing = normalizeCaptiveForSave(
+          formData.editing as Record<string, unknown> | undefined,
+        );
+
         return resource
           ? update.mutateAsync(
               {
@@ -97,7 +102,7 @@ const InterfaceCaptiveResource = ({
                     prefix: 'interface.captive',
                     value: {
                       // @ts-ignore
-                      ...formData.editing,
+                      ...normalizedEditing,
                       _unused_name: undefined,
                       _unused_description: undefined,
                       _unused_notes: undefined,
@@ -152,7 +157,7 @@ const InterfaceCaptiveResource = ({
                     prefix: 'interface.captive',
                     value: {
                       // @ts-ignore
-                      ...formData.editing,
+                      ...normalizedEditing,
                       _unused_name: undefined,
                       _unused_description: undefined,
                       _unused_notes: undefined,
