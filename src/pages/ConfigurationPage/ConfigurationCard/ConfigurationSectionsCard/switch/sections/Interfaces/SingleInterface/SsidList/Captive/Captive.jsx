@@ -27,7 +27,6 @@ const propTypes = {
   authMode: PropTypes.string,
   isAcctServerRequired: PropTypes.bool,
   isAcctSecretRequired: PropTypes.bool,
-  onAcctServerInput: PropTypes.func,
 };
 
 const defaultProps = {
@@ -36,7 +35,6 @@ const defaultProps = {
   authMode: undefined,
   isAcctServerRequired: false,
   isAcctSecretRequired: false,
-  onAcctServerInput: undefined,
 };
 
 const CaptiveForm = ({
@@ -46,7 +44,6 @@ const CaptiveForm = ({
   authMode,
   isAcctServerRequired,
   isAcctSecretRequired,
-  onAcctServerInput,
 }) => {
   const fieldProps = (suffix, label, definitionPrefix = 'service.captive') => ({
     name: `${namePrefix}.${suffix}`,
@@ -224,14 +221,12 @@ const CaptiveForm = ({
                   RADIUS Accounting
                 </Heading>
                 <SimpleGrid minChildWidth="260px" spacing={4} w="100%">
-                  <Box onInput={onAcctServerInput}>
-                    <StringField
-                      {...fieldProps('acct-server', 'Accounting Server', 'service.captive.radius')}
-                      placeholder="e.g. radius.example.com"
-                      isRequired={isAcctServerRequired}
-                      emptyIsUndefined
-                    />
-                  </Box>
+                  <StringField
+                    {...fieldProps('acct-server', 'Accounting Server', 'service.captive.radius')}
+                    placeholder="e.g. radius.example.com"
+                    isRequired={isAcctServerRequired}
+                    emptyIsUndefined
+                  />
                   <NumberField
                     {...fieldProps('acct-port', 'Accounting Port', 'service.captive.radius')}
                     placeholder="Default: 1813"

@@ -21,6 +21,7 @@ import ConfirmCloseAlert from 'components/Modals/Actions/ConfirmCloseAlert';
 import { ConfigurationProvider } from 'contexts/ConfigurationProvider';
 import { useGetConfiguration, useUpdateConfiguration } from 'hooks/Network/Configurations';
 import { useGetDeviceTypeInfo } from 'hooks/Network/DeviceTypes';
+import { normalizeConfigurationSectionsCaptive } from 'constants/captiveUtils';
 import { resolveDeviceGroup } from 'utils/deviceGroup';
 
 const propTypes = {
@@ -128,29 +129,32 @@ const ConfigurationCard = ({ id }) => {
           form.values.entity === '' || form.values.entity.split(':')[0] !== 'ven'
             ? ''
             : form.values.entity.split(':')[1],
-        configuration: sections.activeConfigurations
-          .map((conf) => {
-            const sectionEntry = sections.data?.[conf];
-            if (!sectionEntry?.data) return null;
-            const deviceConfig = sectionEntry.data.configuration;
-            if (conf !== 'third-party') deviceConfig.__selected_subcategories = undefined;
-            const config = getSectionPayloadBase(conf, sectionEntry.data);
-            if (conf === 'interfaces') config.configuration = { interfaces: deviceConfig };
-            else if (conf === 'nat') {
-              const snatRules = sanitizeNatRules(deviceConfig?.snat?.rules ?? []);
-              const dnatRules = sanitizeNatRules(deviceConfig?.dnat?.rules ?? []);
-              const natConfig = {};
-              if (snatRules.length > 0) natConfig.snat = { rules: snatRules };
-              if (dnatRules.length > 0) natConfig.dnat = { rules: dnatRules };
-              config.configuration = {
-                nat: natConfig,
-              };
-            }
-            else if (conf === 'third-party') config.configuration = { 'third-party': try_parse(deviceConfig) };
-            else config.configuration[conf] = deviceConfig;
-            return config;
-          })
-          .filter(Boolean),
+        configuration: normalizeConfigurationSectionsCaptive(
+          sections.activeConfigurations
+            .map((conf) => {
+              const sectionEntry = sections.data?.[conf];
+              if (!sectionEntry?.data) return null;
+              const deviceConfig = sectionEntry.data.configuration;
+              if (conf !== 'third-party') deviceConfig.__selected_subcategories = undefined;
+              const config = getSectionPayloadBase(conf, sectionEntry.data);
+              if (conf === 'interfaces') config.configuration = { interfaces: deviceConfig };
+              else if (conf === 'nat') {
+                const snatRules = sanitizeNatRules(deviceConfig?.snat?.rules ?? []);
+                const dnatRules = sanitizeNatRules(deviceConfig?.dnat?.rules ?? []);
+                const natConfig = {};
+                if (snatRules.length > 0) natConfig.snat = { rules: snatRules };
+                if (dnatRules.length > 0) natConfig.dnat = { rules: dnatRules };
+                config.configuration = {
+                  nat: natConfig,
+                };
+              }
+              else if (conf === 'third-party') config.configuration = { 'third-party': try_parse(deviceConfig) };
+              else config.configuration[conf] = deviceConfig;
+              return config;
+            })
+            .filter(Boolean),
+          configuration?.configuration,
+        ),
       },
       {
         onSuccess: ({ data }) => {
