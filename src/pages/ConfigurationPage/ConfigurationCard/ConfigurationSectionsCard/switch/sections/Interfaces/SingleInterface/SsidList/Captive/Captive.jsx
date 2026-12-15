@@ -27,7 +27,7 @@ const propTypes = {
   authMode: PropTypes.string,
   isAcctServerRequired: PropTypes.bool,
   isAcctSecretRequired: PropTypes.bool,
-  onAcctPortBlur: PropTypes.func,
+  onAcctServerInput: PropTypes.func,
 };
 
 const defaultProps = {
@@ -36,7 +36,7 @@ const defaultProps = {
   authMode: undefined,
   isAcctServerRequired: false,
   isAcctSecretRequired: false,
-  onAcctPortBlur: undefined,
+  onAcctServerInput: undefined,
 };
 
 const CaptiveForm = ({
@@ -46,7 +46,7 @@ const CaptiveForm = ({
   authMode,
   isAcctServerRequired,
   isAcctSecretRequired,
-  onAcctPortBlur,
+  onAcctServerInput,
 }) => {
   const fieldProps = (suffix, label, definitionPrefix = 'service.captive') => ({
     name: `${namePrefix}.${suffix}`,
@@ -224,20 +224,20 @@ const CaptiveForm = ({
                   RADIUS Accounting
                 </Heading>
                 <SimpleGrid minChildWidth="260px" spacing={4} w="100%">
-                  <StringField
-                    {...fieldProps('acct-server', 'Accounting Server', 'service.captive.radius')}
-                    placeholder="e.g. radius.example.com"
-                    isRequired={isAcctServerRequired}
-                    emptyIsUndefined
-                  />
-                  <Box onBlur={onAcctPortBlur}>
-                    <NumberField
-                      {...fieldProps('acct-port', 'Accounting Port', 'service.captive.radius')}
-                      placeholder="Default: 1813"
+                  <Box onInput={onAcctServerInput}>
+                    <StringField
+                      {...fieldProps('acct-server', 'Accounting Server', 'service.captive.radius')}
+                      placeholder="e.g. radius.example.com"
+                      isRequired={isAcctServerRequired}
                       emptyIsUndefined
-                      acceptEmptyValue
                     />
                   </Box>
+                  <NumberField
+                    {...fieldProps('acct-port', 'Accounting Port', 'service.captive.radius')}
+                    placeholder="Default: 1813"
+                    emptyIsUndefined
+                    acceptEmptyValue
+                  />
                   <StringField
                     {...fieldProps('acct-secret', 'Accounting Shared Secret', 'service.captive.radius')}
                     placeholder="Enter shared secret"
