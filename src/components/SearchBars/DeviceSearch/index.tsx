@@ -2,7 +2,7 @@ import React, { useCallback } from 'react';
 import { Heading } from '@chakra-ui/react';
 import { Select } from 'chakra-react-select';
 import { useTranslation } from 'react-i18next';
-import { useProviderDeviceSearch } from 'contexts/ProvisioningSocketProvider/hooks/Commands/useDeviceSearch';
+import { useSerialNumberSearch } from 'hooks/Network/SerialNumberSearch';
 
 interface Props {
   onClick: (id: string) => void;
@@ -11,9 +11,7 @@ interface Props {
 
 const DeviceSearchBar = ({ onClick, isDisabled }: Props) => {
   const { t } = useTranslation();
-  const { inputValue, results, onInputChange, isOpen, resetSearch } = useProviderDeviceSearch({
-    minLength: 2,
-  });
+  const { inputValue, results, onInputChange, resetSearch } = useSerialNumberSearch();
 
   const NoOptionsMessage = useCallback(
     () => (
@@ -27,10 +25,6 @@ const DeviceSearchBar = ({ onClick, isDisabled }: Props) => {
   const changeDevice = (v: { value: string }) => {
     resetSearch();
     onClick(v.value);
-  };
-
-  const onChange = (v: string) => {
-    if (v.length === 0 || v.match('^[a-fA-F0-9-*]+$')) onInputChange(v);
   };
 
   return (
@@ -58,10 +52,10 @@ const DeviceSearchBar = ({ onClick, isDisabled }: Props) => {
       inputValue={inputValue}
       value={inputValue}
       placeholder={t('common.search')}
-      onInputChange={onChange}
+      onInputChange={onInputChange}
       // @ts-ignore
       onChange={changeDevice}
-      isDisabled={isDisabled || !isOpen}
+      isDisabled={isDisabled}
     />
   );
 };
