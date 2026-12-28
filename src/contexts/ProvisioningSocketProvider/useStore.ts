@@ -21,6 +21,26 @@ const TRACKABLE_JOB_TYPES = new Set(['venue_config_update', 'venue_reboot', 'ven
 const isValidJobStatus = (status: unknown): status is VenueJobParentStatus =>
   status === 'running' || status === 'completed' || status === 'failed';
 
+const isValidDeviceCount = (value: unknown): boolean =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+const isValidJobStatusItem = (
+  job: Partial<VenueJobStatusItem> | null | undefined,
+): job is VenueJobStatusItem =>
+  Boolean(
+    job &&
+      typeof job.jobId === 'string' &&
+      job.jobId.length > 0 &&
+      typeof job.operation === 'string' &&
+      TRACKABLE_JOB_TYPES.has(job.operation) &&
+      typeof job.venueId === 'string' &&
+      job.venueId.length > 0 &&
+      isValidJobStatus(job.status) &&
+      isValidDeviceCount(job.succeededCount) &&
+      isValidDeviceCount(job.failedCount) &&
+      isValidDeviceCount(job.pendingCount),
+  );
+
 const isTerminalStatus = (status?: VenueJobParentStatus): status is 'completed' | 'failed' =>
   status === 'completed' || status === 'failed';
 
@@ -232,7 +252,7 @@ export const useProvisioningStore = create<ProvisioningStoreState>((set, get) =>
         const terminalIds = new Set<string>();
 
         for (const job of syncMsg.jobs) {
-          if (!job || typeof job.jobId !== 'string' || !job.jobId || !isValidJobStatus(job.status)) continue;
+          if (!isValidJobStatusItem(job)) continue;
           const prev = nextStates[job.jobId];
           if (isTerminalStatus(prev) && prev !== job.status) continue;
 

@@ -348,6 +348,44 @@ describe('Venue job WebSocket synchronization and recovery tests', () => {
     expect(screen.getAllByText('Venue Device Reboot Completed')).toHaveLength(1);
   });
 
+  it('keeps malformed terminal entries (missing/negative counts, bad operation, empty venueId) tracked without notifications', () => {
+    localStorage.setItem(
+      'owprov.activeVenueJobs.user-1',
+      JSON.stringify([
+        { jobId: 'j-missing-counts', type: 'venue_reboot', venueId: 'v-1' },
+        { jobId: 'j-neg-count', type: 'venue_reboot', venueId: 'v-1' },
+        { jobId: 'j-bad-op', type: 'venue_config_update', venueId: 'v-1' },
+        { jobId: 'j-empty-venue', type: 'venue_upgrade', venueId: 'v-1' },
+      ]),
+    );
+
+    renderWithProviders();
+    const ws = MockWebSocket.instances[0];
+    act(() => {
+      ws.emitOpen();
+      ws.emitMessage({ notificationTypes: [{ id: 3000, helper: 'venue_rebooter' }], success: 'Welcome!' });
+      ws.emitMessage({
+        type: 'venue_job_status',
+        jobs: [
+          { jobId: 'j-missing-counts', status: 'completed' },
+          { jobId: 'j-neg-count', operation: 'venue_reboot', venueId: 'v-1', status: 'completed', succeededCount: -1, failedCount: 0, pendingCount: 0 },
+          { jobId: 'j-bad-op', operation: 'venue_unknown', venueId: 'v-1', status: 'failed', succeededCount: 0, failedCount: 1, pendingCount: 0 },
+          { jobId: 'j-empty-venue', operation: 'venue_upgrade', venueId: '', status: 'completed', succeededCount: 1, failedCount: 0, pendingCount: 0 },
+        ],
+      });
+    });
+
+    expect(useProvisioningStore.getState().activeJobs.map((j) => j.jobId)).toEqual([
+      'j-missing-counts',
+      'j-neg-count',
+      'j-bad-op',
+      'j-empty-venue',
+    ]);
+    expect(useProvisioningStore.getState().jobStates).toEqual({});
+    expect(useProvisioningStore.getState().terminalShown).toEqual({});
+    expect(screen.queryByText(/Completed|Failed/)).toBeNull();
+  });
+
   it('preserves localStorage on logout while clearing runtime user state and isolates switched accounts', () => {
     localStorage.setItem(
       'owprov.activeVenueJobs.user-1',
