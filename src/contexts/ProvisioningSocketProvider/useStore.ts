@@ -7,9 +7,59 @@ import {
   ProvisioningVenueNotificationMessage,
   SocketEventCallback,
   SocketWebSocketNotificationData,
+  TrackedVenueJob,
+  VenueJobParentStatus,
+  VenueJobStatusItem,
+  VenueJobStatusMessage,
 } from './utils';
 import { NotificationType } from 'models/Socket';
 import { axiosProv } from 'utils/axiosInstances';
+
+const ACTIVE_JOBS_STORAGE_PREFIX = 'owprov.activeVenueJobs.';
+const TRACKABLE_JOB_TYPES = new Set(['venue_config_update', 'venue_reboot', 'venue_upgrade']);
+
+const isValidJobStatus = (status: unknown): status is VenueJobParentStatus =>
+  status === 'running' || status === 'completed' || status === 'failed';
+
+const isTerminalStatus = (status?: VenueJobParentStatus): status is 'completed' | 'failed' =>
+  status === 'completed' || status === 'failed';
+
+const readTrackedJobs = (userId: string): TrackedVenueJob[] => {
+  if (!userId || typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(`${ACTIVE_JOBS_STORAGE_PREFIX}${userId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is TrackedVenueJob =>
+        Boolean(
+          item &&
+            typeof item.jobId === 'string' &&
+            item.jobId.length > 0 &&
+            typeof item.type === 'string' &&
+            TRACKABLE_JOB_TYPES.has(item.type) &&
+            typeof item.venueId === 'string',
+        ),
+    );
+  } catch {
+    return [];
+  }
+};
+
+const writeTrackedJobs = (userId: string, jobs: TrackedVenueJob[]) => {
+  if (!userId || typeof localStorage === 'undefined') return;
+  try {
+    const key = `${ACTIVE_JOBS_STORAGE_PREFIX}${userId}`;
+    if (jobs.length === 0) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(jobs));
+    }
+  } catch {
+    // Ignore storage quota/availability errors.
+  }
+};
 
 export type ProvisioningWebSocketMessage =
   | {
@@ -78,7 +128,16 @@ export type ProvisioningStoreState = {
   addMessage: (
     rawMsg: ProvisioningSocketRawMessage,
     pushNotification: (notification: ProvisioningVenueNotificationMessage['notification']) => void,
+    pushJobStatusNotification?: (job: VenueJobStatusItem) => void,
   ) => void;
+  activeJobsUserId: string;
+  activeJobs: TrackedVenueJob[];
+  jobStates: Record<string, VenueJobParentStatus>;
+  terminalShown: Record<string, VenueJobParentStatus>;
+  loadTrackedJobsForUser: (userId: string) => void;
+  trackVenueJob: (userId: string | undefined, job: TrackedVenueJob) => void;
+  syncTrackedJobs: () => void;
+  isWebSocketAuthenticated: boolean;
   eventListeners: SocketEventCallback[];
   addEventListeners: (callback: SocketEventCallback[]) => void;
   webSocket?: WebSocket;
@@ -101,19 +160,137 @@ export const useProvisioningStore = create<ProvisioningStoreState>((set, get) =>
     }));
   },
   allMessages: [] as ProvisioningWebSocketMessage[],
-  addMessage: (rawMsg, pushNotification) => {
+  activeJobsUserId: '',
+  activeJobs: [] as TrackedVenueJob[],
+  jobStates: {} as Record<string, VenueJobParentStatus>,
+  terminalShown: {} as Record<string, VenueJobParentStatus>,
+  isWebSocketAuthenticated: false,
+  loadTrackedJobsForUser: (userId: string) => {
+    if (!userId) {
+      set({
+        activeJobsUserId: '',
+        activeJobs: [],
+        jobStates: {},
+        terminalShown: {},
+        isWebSocketAuthenticated: false,
+      });
+      return;
+    }
+    const { activeJobsUserId, jobStates, terminalShown } = get();
+    const userChanged = activeJobsUserId !== '' && activeJobsUserId !== userId;
+    const nextStates = userChanged ? {} : jobStates;
+    const nextShown = userChanged ? {} : terminalShown;
+    const stored = readTrackedJobs(userId);
+    const filtered = stored.filter((j) => !isTerminalStatus(nextStates[j.jobId]));
+    if (filtered.length !== stored.length) {
+      writeTrackedJobs(userId, filtered);
+    }
+    set({
+      activeJobsUserId: userId,
+      activeJobs: filtered,
+      jobStates: nextStates,
+      terminalShown: nextShown,
+    });
+  },
+  trackVenueJob: (userId, job) => {
+    if (!userId || !job.jobId) return;
+    const { activeJobsUserId, activeJobs, jobStates } = get();
+    if (isTerminalStatus(jobStates[job.jobId])) return;
+
+    const currentJobs = activeJobsUserId === userId ? activeJobs : readTrackedJobs(userId);
+    if (currentJobs.some((existing) => existing.jobId === job.jobId)) return;
+
+    const nextActiveJobs = [...currentJobs, job];
+    writeTrackedJobs(userId, nextActiveJobs);
+    set({
+      activeJobsUserId: userId,
+      activeJobs: nextActiveJobs,
+      jobStates: { ...jobStates, [job.jobId]: 'running' },
+    });
+  },
+  syncTrackedJobs: () => {
+    const { webSocket, isWebSocketOpen, isWebSocketAuthenticated, activeJobs } = get();
+    if (
+      !webSocket ||
+      !isWebSocketOpen ||
+      !isWebSocketAuthenticated ||
+      webSocket.readyState !== WebSocket.OPEN ||
+      activeJobs.length === 0
+    ) {
+      return;
+    }
+    const jobIds = activeJobs.map((j) => j.jobId);
+    webSocket.send(JSON.stringify({ type: 'venue_job_status_sync', jobIds }));
+  },
+  addMessage: (rawMsg, pushNotification, pushJobStatusNotification) => {
     try {
+      const syncMsg = rawMsg as Partial<VenueJobStatusMessage>;
+      if (syncMsg?.type === 'venue_job_status' && Array.isArray(syncMsg.jobs)) {
+        const { activeJobsUserId, activeJobs, jobStates, terminalShown } = get();
+        const nextStates = { ...jobStates };
+        const nextShown = { ...terminalShown };
+        const terminalIds = new Set<string>();
+
+        for (const job of syncMsg.jobs) {
+          if (!job || typeof job.jobId !== 'string' || !job.jobId || !isValidJobStatus(job.status)) continue;
+          const prev = nextStates[job.jobId];
+          if (isTerminalStatus(prev) && prev !== job.status) continue;
+
+          nextStates[job.jobId] = job.status;
+          if (isTerminalStatus(job.status)) {
+            terminalIds.add(job.jobId);
+            if (nextShown[job.jobId] !== job.status) {
+              nextShown[job.jobId] = job.status;
+              pushJobStatusNotification?.(job);
+            }
+          }
+        }
+
+        const nextActiveJobs = activeJobs.filter((j) => !terminalIds.has(j.jobId));
+        if (activeJobsUserId && nextActiveJobs.length !== activeJobs.length) {
+          writeTrackedJobs(activeJobsUserId, nextActiveJobs);
+        }
+        set({
+          activeJobs: nextActiveJobs,
+          jobStates: nextStates,
+          terminalShown: nextShown,
+        });
+        return;
+      }
+
       const msg = parseRawWebSocketMessage(rawMsg);
       if (msg) {
         // Handle notification-specific logic
         if (msg.type === 'INITIAL_MESSAGE') {
-          if (msg.message.notificationTypes) {
-            set({ availableLogTypes: msg.message.notificationTypes });
-          }
+          set({
+            isWebSocketAuthenticated: true,
+            ...(msg.message.notificationTypes ? { availableLogTypes: msg.message.notificationTypes } : {}),
+          });
         }
-        // Handle venue notifications
+        // Venue notification types (1000/2000/3000) are emitted only after FinalizeDurableJob() completes the job.
         if (msg.type === 'NOTIFICATION' && ACCEPTED_VENUE_NOTIFICATION_TYPES.includes(msg.data.type_id)) {
-          pushNotification(msg.data);
+          const jobId = msg.data.content?.jobId;
+          if (!jobId) {
+            pushNotification(msg.data);
+          } else {
+            const { activeJobsUserId, activeJobs, jobStates, terminalShown } = get();
+            const prev = jobStates[jobId];
+            if (!isTerminalStatus(prev) || prev === 'completed') {
+              const alreadyShown = terminalShown[jobId] === 'completed';
+              const nextActiveJobs = activeJobs.filter((j) => j.jobId !== jobId);
+              if (activeJobsUserId && nextActiveJobs.length !== activeJobs.length) {
+                writeTrackedJobs(activeJobsUserId, nextActiveJobs);
+              }
+              set({
+                activeJobs: nextActiveJobs,
+                jobStates: { ...jobStates, [jobId]: 'completed' },
+                terminalShown: { ...terminalShown, [jobId]: 'completed' },
+              });
+              if (!alreadyShown) {
+                pushNotification(msg.data);
+              }
+            }
+          }
         }
         // General handling
         const obj: ProvisioningWebSocketMessage =
@@ -184,11 +361,11 @@ export const useProvisioningStore = create<ProvisioningStoreState>((set, get) =>
       const ws = get().webSocket;
       if (ws) {
         ws.onopen = () => {
-          set({ isWebSocketOpen: true });
+          set({ isWebSocketOpen: true, isWebSocketAuthenticated: false });
           ws.send(`token:${token}`);
         };
         ws.onclose = () => {
-          set({ isWebSocketOpen: false });
+          set({ isWebSocketOpen: false, isWebSocketAuthenticated: false });
           setTimeout(() => get().startWebSocket(token, newTries), 3000);
         };
       }

@@ -13,26 +13,48 @@ const ProvisioningSocketContext = React.createContext<ProvisioningSocketContextR
 });
 
 export const ProvisioningSocketProvider = ({ children }: { children: React.ReactElement }) => {
-  const { token, isUserLoaded } = useAuth();
-  const { pushNotification, modal } = useWebSocketNotification();
-  const { addMessage, isOpen, webSocket, onStartWebSocket } = useProvisioningStore((state) => ({
+  const { token, user, isUserLoaded } = useAuth();
+  const { pushNotification, pushJobStatusNotification, modal } = useWebSocketNotification();
+  const {
+    addMessage,
+    isOpen,
+    isWebSocketAuthenticated,
+    webSocket,
+    onStartWebSocket,
+    activeJobsUserId,
+    activeJobs,
+    loadTrackedJobsForUser,
+    syncTrackedJobs,
+  } = useProvisioningStore((state) => ({
     addMessage: state.addMessage,
     isOpen: state.isWebSocketOpen,
+    isWebSocketAuthenticated: state.isWebSocketAuthenticated,
     webSocket: state.webSocket,
     onStartWebSocket: state.startWebSocket,
+    activeJobsUserId: state.activeJobsUserId,
+    activeJobs: state.activeJobs,
+    loadTrackedJobsForUser: state.loadTrackedJobsForUser,
+    syncTrackedJobs: state.syncTrackedJobs,
   }));
 
-  const onMessage = useCallback((message: MessageEvent<string>) => {
-    try {
-      const data = JSON.parse(message.data) as ProvisioningSocketRawMessage | undefined;
-      if (data) {
-        addMessage(data, pushNotification);
+  const onMessage = useCallback(
+    (message: MessageEvent<string>) => {
+      try {
+        const data = JSON.parse(message.data) as ProvisioningSocketRawMessage | undefined;
+        if (data) {
+          addMessage(data, pushNotification, pushJobStatusNotification);
+        }
+        return undefined;
+      } catch {
+        return undefined;
       }
-      return undefined;
-    } catch {
-      return undefined;
-    }
-  }, []);
+    },
+    [addMessage, pushNotification, pushJobStatusNotification],
+  );
+
+  useEffect(() => {
+    loadTrackedJobsForUser(isUserLoaded && user?.id ? user.id : '');
+  }, [isUserLoaded, user?.id, loadTrackedJobsForUser]);
 
   // useEffect for created the WebSocket and 'storing' it in useRef
   useEffect(() => {
@@ -53,7 +75,24 @@ export const ProvisioningSocketProvider = ({ children }: { children: React.React
     return () => {
       if (webSocket) webSocket.removeEventListener('message', onMessage);
     };
-  }, [webSocket]);
+  }, [webSocket, onMessage]);
+
+  useEffect(() => {
+    if (isOpen && isWebSocketAuthenticated && activeJobsUserId) {
+      syncTrackedJobs();
+    }
+  }, [isOpen, isWebSocketAuthenticated, activeJobsUserId, syncTrackedJobs]);
+
+  const hasActiveJobs = activeJobs.length > 0;
+  useEffect(() => {
+    if (!isOpen || !isWebSocketAuthenticated || !hasActiveJobs) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      syncTrackedJobs();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [isOpen, isWebSocketAuthenticated, hasActiveJobs, syncTrackedJobs]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {

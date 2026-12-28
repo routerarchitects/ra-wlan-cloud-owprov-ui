@@ -24,8 +24,14 @@ import { X } from '@phosphor-icons/react';
 import { TOptions } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { v4 as uuid } from 'uuid';
-import { ProvisioningVenueNotificationMessage } from '../../utils';
+import { ProvisioningVenueNotificationMessage, VenueJobStatusItem } from '../../utils';
 import NotificationContent from '.';
+
+const VENUE_JOB_LABELS: Record<string, string> = {
+  venue_config_update: 'Venue Configuration Update',
+  venue_reboot: 'Venue Device Reboot',
+  venue_upgrade: 'Venue Firmware Upgrade',
+};
 
 const getStatusFromNotification = (notification: ProvisioningVenueNotificationMessage['notification']) => {
   let status: 'success' | 'warning' | 'error' = 'success';
@@ -87,6 +93,29 @@ const useWebSocketNotification = () => {
     });
   }, []);
 
+  const pushJobStatusNotification = useCallback(
+    (job: VenueJobStatusItem) => {
+      const label = VENUE_JOB_LABELS[job.operation] ?? 'Venue Operation';
+      const isCompleted = job.status === 'completed';
+      const status = isCompleted ? (job.failedCount > 0 ? 'warning' : 'success') : 'error';
+      const title = `${label} ${isCompleted ? 'Completed' : 'Failed'}`;
+      const description = isCompleted
+        ? `Succeeded: ${job.succeededCount}, Failed: ${job.failedCount}`
+        : `Succeeded: ${job.succeededCount}, Failed: ${job.failedCount}, Pending: ${job.pendingCount}`;
+
+      toast({
+        id: `venue-job-${job.jobId}-${job.status}`,
+        title,
+        description,
+        status,
+        duration: 5000,
+        isClosable: true,
+        position: 'top-right',
+      });
+    },
+    [toast],
+  );
+
   const modal = useMemo(
     () => (
       <Modal
@@ -119,8 +148,9 @@ const useWebSocketNotification = () => {
     () => ({
       modal,
       pushNotification,
+      pushJobStatusNotification,
     }),
-    [modal],
+    [modal, pushNotification, pushJobStatusNotification],
   );
 
   return toReturn;
