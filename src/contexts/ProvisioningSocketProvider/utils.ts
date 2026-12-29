@@ -11,6 +11,34 @@ export const ProvisioningSocketNotificationTypeMap = {
 
 export const ACCEPTED_VENUE_NOTIFICATION_TYPES = [1000, 2000, 3000];
 
+export type VenueJobType = 'venue_config_update' | 'venue_reboot' | 'venue_upgrade';
+export type VenueJobParentStatus = 'running' | 'completed' | 'failed';
+
+export type TrackedVenueJob = {
+  jobId: string;
+  type: VenueJobType;
+  venueId: string;
+};
+
+export type VenueJobStatusItem = {
+  jobId: string;
+  operation: string;
+  venueId: string;
+  status: VenueJobParentStatus;
+  succeededCount: number;
+  failedCount: number;
+  pendingCount: number;
+};
+
+export type VenueJobStatusMessage = {
+  type: 'venue_job_status';
+  jobs: VenueJobStatusItem[];
+  notification?: undefined;
+  notificationTypes?: undefined;
+  command_response_id?: undefined;
+  response?: undefined;
+};
+
 export type ProvisioningCommandResponse = {
   command_response_id: number;
   response: { serialNumbers?: string[]; users?: Subscriber[]; results?: string[] };
@@ -45,6 +73,7 @@ export type ProvisioningVenueNotificationMessage = {
     content: {
       title: string;
       details: string;
+      jobId?: string;
       success: string[];
       noFirmware?: string[];
       pending?: string[];
@@ -64,6 +93,7 @@ export type ProvisioningSocketRawMessage =
   | Partial<LogMessage>
   | Partial<ProvisioningVenueNotificationMessage>
   | Partial<ProvisioningCommandResponse>
+  | Partial<VenueJobStatusMessage>
   | InitialSocketMessage;
 
 export type LogLevel = 'information' | 'critical' | 'debug' | 'error' | 'fatal' | 'notice' | 'trace' | 'warning';
