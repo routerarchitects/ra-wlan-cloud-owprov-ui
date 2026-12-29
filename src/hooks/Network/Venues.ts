@@ -139,6 +139,9 @@ export const useUpdateVenue = ({ id }: { id: string }) => {
   );
 };
 
+const isActiveVenueMutationOwner = (userId?: string) =>
+  Boolean(userId && useProvisioningStore.getState().activeJobsUserId === userId);
+
 export const useUpdateVenueDevices = ({ id }: { id: string }) => {
   const { t } = useTranslation();
   const toast = useToast();
@@ -146,10 +149,12 @@ export const useUpdateVenueDevices = ({ id }: { id: string }) => {
   const trackVenueJob = useProvisioningStore((state) => state.trackVenueJob);
 
   return useMutation(() => axiosProv.put(`venue/${id}?updateAllDevices=true`, {}), {
-    onSuccess: ({ data }) => {
+    onMutate: () => ({ userId: user?.id }),
+    onSuccess: ({ data }, _variables, context) => {
       if (data?.jobId) {
-        trackVenueJob(user?.id, { jobId: data.jobId, type: 'venue_config_update', venueId: id });
+        trackVenueJob(context?.userId, { jobId: data.jobId, type: 'venue_config_update', venueId: id });
       }
+      if (!isActiveVenueMutationOwner(context?.userId)) return;
       toast({
         id: 'venue-update-devices-success',
         title: t('common.success'),
@@ -160,7 +165,8 @@ export const useUpdateVenueDevices = ({ id }: { id: string }) => {
         position: 'top-right',
       });
     },
-    onError: (e: AxiosError) => {
+    onError: (e: AxiosError, _variables, context) => {
+      if (context?.userId && !isActiveVenueMutationOwner(context.userId)) return;
       toast({
         id: uuid(),
         title: t('common.error'),
@@ -184,10 +190,12 @@ export const useRebootVenueDevices = ({ id }: { id: string }) => {
   const trackVenueJob = useProvisioningStore((state) => state.trackVenueJob);
 
   return useMutation(() => axiosProv.put(`venue/${id}?rebootAllDevices=true`, {}), {
-    onSuccess: ({ data }) => {
+    onMutate: () => ({ userId: user?.id }),
+    onSuccess: ({ data }, _variables, context) => {
       if (data?.jobId) {
-        trackVenueJob(user?.id, { jobId: data.jobId, type: 'venue_reboot', venueId: id });
+        trackVenueJob(context?.userId, { jobId: data.jobId, type: 'venue_reboot', venueId: id });
       }
+      if (!isActiveVenueMutationOwner(context?.userId)) return;
       toast({
         id: 'venue-reboot-devices-success',
         title: t('common.success'),
@@ -198,7 +206,8 @@ export const useRebootVenueDevices = ({ id }: { id: string }) => {
         position: 'top-right',
       });
     },
-    onError: (e: AxiosError) => {
+    onError: (e: AxiosError, _variables, context) => {
+      if (context?.userId && !isActiveVenueMutationOwner(context.userId)) return;
       toast({
         id: uuid(),
         title: t('common.error'),
@@ -225,10 +234,12 @@ export const useUpgradeVenueDevices = () => {
     (data: { id: string; revision: string }) =>
       axiosProv.put(`venue/${data.id}?upgradeAllDevices=true&revision=${encodeURIComponent(data.revision) || ''}`, {}),
     {
-      onSuccess: ({ data }, variables) => {
+      onMutate: () => ({ userId: user?.id }),
+      onSuccess: ({ data }, variables, context) => {
         if (data?.jobId) {
-          trackVenueJob(user?.id, { jobId: data.jobId, type: 'venue_upgrade', venueId: variables.id });
+          trackVenueJob(context?.userId, { jobId: data.jobId, type: 'venue_upgrade', venueId: variables.id });
         }
+        if (!isActiveVenueMutationOwner(context?.userId)) return;
         toast({
           id: 'venue-upgrade-devices-success',
           title: t('common.success'),
@@ -239,7 +250,8 @@ export const useUpgradeVenueDevices = () => {
           position: 'top-right',
         });
       },
-      onError: (e: AxiosError) => {
+      onError: (e: AxiosError, _variables, context) => {
+        if (context?.userId && !isActiveVenueMutationOwner(context.userId)) return;
         toast({
           id: uuid(),
           title: t('common.error'),

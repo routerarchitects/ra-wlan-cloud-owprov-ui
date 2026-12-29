@@ -21,7 +21,10 @@ export const ProvisioningSocketProvider = ({ children }: { children: React.React
     isWebSocketAuthenticated,
     webSocket,
     onStartWebSocket,
+    onStopWebSocket,
+    setAuthSession,
     activeJobsUserId,
+    socketUserId,
     activeJobs,
     loadTrackedJobsForUser,
     syncTrackedJobs,
@@ -31,7 +34,10 @@ export const ProvisioningSocketProvider = ({ children }: { children: React.React
     isWebSocketAuthenticated: state.isWebSocketAuthenticated,
     webSocket: state.webSocket,
     onStartWebSocket: state.startWebSocket,
+    onStopWebSocket: state.stopWebSocket,
+    setAuthSession: state.setAuthSession,
     activeJobsUserId: state.activeJobsUserId,
+    socketUserId: state.socketUserId,
     activeJobs: state.activeJobs,
     loadTrackedJobsForUser: state.loadTrackedJobsForUser,
     syncTrackedJobs: state.syncTrackedJobs,
@@ -52,67 +58,71 @@ export const ProvisioningSocketProvider = ({ children }: { children: React.React
     [addMessage, pushNotification, pushJobStatusNotification],
   );
 
-  useEffect(() => {
-    loadTrackedJobsForUser(isUserLoaded && user?.id ? user.id : '');
-  }, [isUserLoaded, user?.id, loadTrackedJobsForUser]);
+  const activeUserId = isUserLoaded && user?.id && token ? user.id : '';
 
-  // useEffect for created the WebSocket and 'storing' it in useRef
   useEffect(() => {
-    if (isUserLoaded && axiosProv?.defaults?.baseURL !== axiosSec?.defaults?.baseURL) {
-      onStartWebSocket(token ?? '');
+    setAuthSession(activeUserId, token ?? '');
+  }, [activeUserId, token, setAuthSession]);
+
+  useEffect(() => {
+    onStopWebSocket();
+    loadTrackedJobsForUser(activeUserId);
+    setAuthSession(activeUserId, token ?? '');
+    if (activeUserId && token && axiosProv?.defaults?.baseURL !== axiosSec?.defaults?.baseURL) {
+      onStartWebSocket(token);
     }
-
-    const wsCurrent = webSocket;
-    return () => wsCurrent?.close();
-  }, [isUserLoaded]);
+    return () => {
+      onStopWebSocket();
+    };
+  }, [activeUserId, loadTrackedJobsForUser, setAuthSession, onStartWebSocket, onStopWebSocket]);
 
   // useEffect for generating global notifications
   useEffect(() => {
-    if (webSocket) {
-      webSocket.addEventListener('message', onMessage);
-    }
+    if (!webSocket) return undefined;
+    const listener = (message: MessageEvent<string>) => {
+      if (useProvisioningStore.getState().webSocket !== webSocket) return;
+      onMessage(message);
+    };
+    webSocket.addEventListener('message', listener);
 
     return () => {
-      if (webSocket) webSocket.removeEventListener('message', onMessage);
+      webSocket.removeEventListener('message', listener);
     };
   }, [webSocket, onMessage]);
 
   useEffect(() => {
-    if (isOpen && isWebSocketAuthenticated && activeJobsUserId) {
+    if (isOpen && isWebSocketAuthenticated && activeJobsUserId && socketUserId === activeJobsUserId) {
       syncTrackedJobs();
     }
-  }, [isOpen, isWebSocketAuthenticated, activeJobsUserId, syncTrackedJobs]);
+  }, [isOpen, isWebSocketAuthenticated, activeJobsUserId, socketUserId, syncTrackedJobs]);
 
   const hasActiveJobs = activeJobs.length > 0;
   useEffect(() => {
-    if (!isOpen || !isWebSocketAuthenticated || !hasActiveJobs) {
+    if (
+      !isOpen ||
+      !isWebSocketAuthenticated ||
+      !activeJobsUserId ||
+      socketUserId !== activeJobsUserId ||
+      !hasActiveJobs
+    ) {
       return undefined;
     }
     const timer = setInterval(() => {
       syncTrackedJobs();
     }, 30000);
     return () => clearInterval(timer);
-  }, [isOpen, isWebSocketAuthenticated, hasActiveJobs, syncTrackedJobs]);
+  }, [isOpen, isWebSocketAuthenticated, activeJobsUserId, socketUserId, hasActiveJobs, syncTrackedJobs]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
-      let timeoutId;
-
-      if (webSocket) {
-        if (document.visibilityState === 'hidden') {
-          /* timeoutId = setTimeout(() => {
-            if (webSocket) webSocket.onclose = () => {};
-            webSocket?.close();
-            setIsOpen(false);
-          }, 5000); */
-        } else {
-          // If tab is active again, verify if browser killed the WS
-          clearTimeout(timeoutId);
-
-          if (!isOpen && isUserLoaded && axiosProv?.defaults?.baseURL !== axiosSec?.defaults?.baseURL) {
-            onStartWebSocket(token ?? '');
-          }
-        }
+      if (
+        document.visibilityState !== 'hidden' &&
+        !isOpen &&
+        activeUserId &&
+        token &&
+        axiosProv?.defaults?.baseURL !== axiosSec?.defaults?.baseURL
+      ) {
+        onStartWebSocket(token);
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -120,7 +130,7 @@ export const ProvisioningSocketProvider = ({ children }: { children: React.React
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [webSocket, isOpen]);
+  }, [isOpen, activeUserId, token, onStartWebSocket]);
 
   const values: ProvisioningSocketContextReturn = useMemo(() => ({}), []);
 
